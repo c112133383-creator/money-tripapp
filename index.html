@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Voyage Ledger | 旅途分帳報</title>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 Google Fonts: Chiron GoRound TC (中文圓體) & Cactus Classical Serif (古典襯線英文字體) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cactus+Classical+Serif&family=Chiron+GoRound+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        // 英文優先使用 Cactus Classical Serif，中文使用 Chiron GoRound TC
+                        editorial: ['"Cactus Classical Serif"', '"Chiron GoRound TC"', 'serif', 'sans-serif'],
+                    },
+                    colors: {
+                        // 莫蘭迪復古紙張與油墨配色
+                        paper: {
+                            bg: '#EAE6DF',       // 溫暖微灰報紙底色
+                            card: '#F4F1EA',     // 淺米白內頁紙張
+                            dark: '#DCD6CC',     // 摺痕陰影色
+                        },
+                        ink: {
+                            primary: '#2C302E',  // 復古深炭黑油墨
+                            muted: '#666A67',    // 鉛字淡灰墨
+                            border: '#9E9A91',   // 報紙細線框
+                        },
+                        morandi: {
+                            sage: '#7D8E85',     // 莫蘭迪鼠尾草綠
+                            sageDark: '#5E6E66', // 深鼠尾草綠 (主按鈕)
+                            blue: '#6B7E8C',     // 莫蘭迪霧霾藍 (點綴/徽章)
+                            clay: '#B58376',     // 莫蘭迪陶土粉 (應付/提醒)
+                            oat: '#C7BFA8',      // 莫蘭迪燕麥色
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 模擬報紙細微紙張顆粒紋理 */
+        body {
+            background-color: #EAE6DF;
+            background-image: radial-gradient(rgba(44, 48, 46, 0.04) 1px, transparent 0);
+            background-size: 16px 16px;
+        }
+        /* 報紙雙線分隔效果 */
+        .newspaper-double-rule {
+            border-top: 2px solid #2C302E;
+            border-bottom: 1px solid #2C302E;
+            height: 5px;
+        }
+        /* 報紙網點藝術圓形 (致敬 The Blue Hour 報頭的 O 字母網點設計) */
+        .halftone-orb {
+            background-image: radial-gradient(#6B7E8C 1.5px, transparent 1.5px);
+            background-size: 4px 4px;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EAE6DF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #9E9A91;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="font-editorial text-ink-primary antialiased min-h-screen flex flex-col selection:bg-morandi-sage/30 selection:text-ink-primary">
+
+    <!-- 友善提醒橫幅 (Toast Notification - 取代 alert) -->
+    <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 w-full max-w-md px-4 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- 報紙主版面容器 -->
+    <div class="max-w-5xl w-full mx-auto my-4 sm:my-8 px-3 sm:px-6">
+        <div class="bg-paper-card border border-ink-border shadow-[0_12px_35px_rgba(44,48,46,0.08)] rounded-sm p-4 sm:p-8 md:p-10 relative">
+            
+            <!-- 報紙頂部資訊列 (Edition Bar & 語言切換按鈕) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-ink-border text-[11px] sm:text-xs tracking-widest uppercase text-ink-muted">
+                <div class="flex items-center gap-3">
+                    <span data-i18n="volInfo">VOL. I · NO. 1 — PRINTED IN MORANDI INKS</span>
+                </div>
+                
+                <div class="hidden md:block italic normal-case text-ink-primary/80" data-i18n="motto">
+                    "Fair shares make long friendships."
+                </div>
+
+                <!-- 頂部中英文切換按鈕 & 日期 -->
+                <div class="flex items-center gap-3">
+                    <span id="currentDateText" class="hidden sm:inline">SATURDAY, 31 OCTOBER 2026</span>
+                    <div class="inline-flex rounded-lg border border-ink-primary overflow-hidden bg-paper-bg p-0.5">
+                        <button type="button" id="btnLangZh" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-ink-primary text-paper-card">
+                            中文版
+                        </button>
+                        <button type="button" id="btnLangEn" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-ink-primary hover:bg-paper-dark">
+                            ENGLISH
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 報頭主標題 (Masthead - 致敬 The Blue Hour 經典報頭) -->
+            <header class="py-5 sm:py-7 text-center relative">
+                <h1 class="text-4xl sm:text-6xl md:text-7xl tracking-tight text-ink-primary font-normal leading-none select-none flex items-center justify-center flex-wrap gap-x-3">
+                    <span data-i18n="mastheadMain">The V<span class="inline-block w-7 h-7 sm:w-11 sm:h-11 rounded-full halftone-orb border border-morandi-blue/60 align-baseline mx-0.5 relative top-0.5"></span>yage Ledger</span>
+                </h1>
+                <p class="mt-2.5 text-sm sm:text-base text-ink-muted tracking-wide" data-i18n="mastheadSub">
+                    旅途分帳日報 · 藝術美學與精準結算專刊
+                </p>
+            </header>
+
+            <!-- 報紙數據狀態欄 (Ticker Bar - 致敬圖片中報頭下方的 7 欄數據列) -->
+            <div class="border-y border-ink-primary py-2 px-1 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div class="border-r border-ink-border/60 pr-2">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-muted flex items-center gap-1">
+                        <span>▲</span><span data-i18n="tickerCompanions">同行人數 / COMPANIONS</span>
+                    </div>
+                    <div id="tickerMemberVal" class="font-bold text-sm mt-0.5 text-ink-primary">3</div>
+                </div>
+                <div class="sm:border-r border-ink-border/60 pr-2">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-muted flex items-center gap-1">
+                        <span>▲</span><span data-i18n="tickerEntries">記帳筆數 / ENTRIES</span>
+                    </div>
+                    <div id="tickerItemVal" class="font-bold text-sm mt-0.5 text-ink-primary">1</div>
+                </div>
+                <div class="border-r border-ink-border/60 pr-2">
+                    <div class="text-[10px] uppercase tracking-wider text-ink-muted flex items-center gap-1">
+                        <span>▲</span><span data-i18n="tickerTotal">累計總額 / GROSS TOTAL</span>
+                    </div>
+                    <div id="tickerTotalVal" class="font-bold text-sm mt-0.5 text-morandi-sageDark">$0</div>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <!-- 載入範例資料按鈕 -->
+                    <button type="button" id="btnLoadSample" class="px-3 py-1.5 text-xs font-medium bg-morandi-blue/15 hover:bg-morandi-blue/25 text-ink-primary border border-morandi-blue/50 rounded-lg transition flex items-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-feather-pointed text-morandi-blue"></i>
+                        <span data-i18n="btnSample">載入範例資料</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 報紙雙欄主版面 (左欄：社論與成員設定 / 右欄：支出電報明細) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+                
+                <!-- 左欄 (佔 5 欄)：同行人數與成員名錄 -->
+                <div class="lg:col-span-5 lg:border-r lg:border-ink-border lg:pr-7 flex flex-col justify-between space-y-6">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] uppercase tracking-widest text-morandi-blue font-bold" data-i18n="sec1Tag">SECTION I · DELEGATION</span>
+                            <!-- 人數增減控制器 -->
+                            <div class="inline-flex items-center border border-ink-primary rounded-lg bg-paper-bg overflow-hidden">
+                                <button type="button" id="btnDecMember" class="px-2.5 py-1 text-ink-primary hover:bg-paper-dark transition" aria-label="Decrease">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <input type="number" id="memberCount" min="2" max="20" value="3" class="w-10 text-center text-sm font-bold bg-transparent text-ink-primary focus:outline-none">
+                                <button type="button" id="btnIncMember" class="px-2.5 py-1 text-ink-primary hover:bg-paper-dark transition" aria-label="Increase">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <h2 class="text-2xl sm:text-3xl leading-tight text-ink-primary mb-2" data-i18n="sec1Title">
+                            同行旅伴名錄與人數設定
+                        </h2>
+                        <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mb-4 border-b border-ink-border/60 pb-3" data-i18n="sec1Desc">
+                            編輯下方旅伴姓名，報社記者將自動同步至右側付款人選單。
+                        </p>
+
+                        <!-- 成員輸入網格 -->
+                        <div id="memberList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                            <!-- 動態生成成員欄位 -->
+                        </div>
+                    </div>
+
+                    <!-- 報紙風格小插圖與引言框 (FIG. 1) -->
+                    <div class="hidden lg:block pt-4 border-t border-ink-border/70">
+                        <div class="p-4 bg-paper-bg/80 border border-ink-border/80 rounded-lg">
+                            <div class="text-[10px] uppercase tracking-widest text-ink-muted mb-1">FIG. 1 — EDITORIAL NOTE</div>
+                            <p class="text-xs text-ink-primary/85 leading-relaxed italic" data-i18n="editorialQuote">
+                                「一趟完美的旅程，始於清晰的帳目與毫無負擔的晚宴。」— 採用貪婪演算法，為您精簡每一筆轉帳路徑。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右欄 (佔 7 欄)：花費項目與付款人 -->
+                <div class="lg:col-span-7 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] uppercase tracking-widest text-morandi-clay font-bold" data-i18n="sec2Tag">SECTION II · EXPENSE DISPATCH</span>
+                            <span id="itemCountBadge" class="text-xs text-ink-muted italic">1 筆紀錄</span>
+                        </div>
+
+                        <h2 class="text-2xl sm:text-3xl leading-tight text-ink-primary mb-2" data-i18n="sec2Title">
+                            旅途支出電報與墊付明細
+                        </h2>
+                        <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mb-4 border-b border-ink-border/60 pb-3" data-i18n="sec2Desc">
+                            請逐筆填寫項目名稱、花費金額，並指定先行付款的旅伴。
+                        </p>
+
+                        <!-- 支出項目列表 -->
+                        <div id="expenseList" class="space-y-3">
+                            <!-- 動態生成項目列 -->
+                        </div>
+
+                        <!-- 新增項目按鈕 -->
+                        <div class="mt-4">
+                            <button type="button" id="btnAddExpense" class="w-full py-2.5 border border-dashed border-ink-primary/60 hover:border-ink-primary bg-paper-bg/50 hover:bg-paper-bg text-ink-primary text-sm rounded-xl transition flex items-center justify-center gap-2 active:scale-[0.99]">
+                                <i class="fa-solid fa-plus text-xs"></i>
+                                <span data-i18n="btnAddRow">新增一筆花費項目</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 主執行按鈕：均分金額 -->
+                    <div class="mt-6 pt-5 border-t border-ink-primary">
+                        <button type="button" id="btnCalculate" class="w-full py-3.5 sm:py-4 bg-morandi-sageDark hover:bg-ink-primary text-paper-card text-base sm:text-lg tracking-wider font-semibold rounded-xl shadow-md transition flex items-center justify-center gap-2.5 active:scale-[0.99]">
+                            <i class="fa-solid fa-scale-balanced"></i>
+                            <span data-i18n="btnCalc">執行均分金額結算</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 雙線分隔線 -->
+            <div class="newspaper-double-rule my-7"></div>
+
+            <!-- 結算結果報紙專欄卡片 (預設隱藏，計算後展開) -->
+            <section id="resultSection" class="hidden transition-all">
+                <div class="bg-paper-bg border border-ink-primary rounded-xl p-5 sm:p-7 shadow-inner">
+                    
+                    <!-- 結果卡片報頭與操作鈕 (一鍵複製 / 分享 / 重置) -->
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-ink-border">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-widest text-morandi-sageDark font-bold block" data-i18n="resEditionTag">SPECIAL EDITION · FINAL SETTLEMENT</span>
+                            <h3 class="text-2xl sm:text-3xl text-ink-primary mt-0.5" data-i18n="resTitle">
+                                旅途分帳結算公報
+                            </h3>
+                        </div>
+
+                        <!-- 三大輸出功能按鈕：一鍵複製、分享、重置 -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnCopyResult" class="px-3.5 py-2 bg-ink-primary hover:bg-morandi-sageDark text-paper-card text-xs sm:text-sm rounded-lg transition flex items-center gap-1.5 active:scale-95">
+                                <i class="fa-regular fa-copy"></i>
+                                <span data-i18n="btnCopy">一鍵複製</span>
+                            </button>
+                            <button type="button" id="btnShareResult" class="px-3.5 py-2 bg-morandi-blue hover:opacity-90 text-paper-card text-xs sm:text-sm rounded-lg transition flex items-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-share-nodes"></i>
+                                <span data-i18n="btnShare">分享</span>
+                            </button>
+                            <button type="button" id="btnReset" class="px-3.5 py-2 bg-paper-card hover:bg-morandi-clay/20 text-ink-primary border border-ink-border text-xs sm:text-sm rounded-lg transition flex items-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-rotate-left"></i>
+                                <span data-i18n="btnReset">重置</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 核心數據三欄摘要 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-5">
+                        <div class="bg-paper-card border border-ink-border/80 rounded-xl p-4">
+                            <div class="text-xs text-ink-muted" data-i18n="resTotalLabel">旅遊總花費 / Total</div>
+                            <div id="resTotalAmount" class="text-2xl sm:text-3xl font-bold text-ink-primary mt-1">$0</div>
+                        </div>
+                        <div class="bg-paper-card border border-ink-border/80 rounded-xl p-4">
+                            <div class="text-xs text-ink-muted" data-i18n="resCountLabel">分攤人數 / Split By</div>
+                            <div id="resMemberCount" class="text-2xl sm:text-3xl font-bold text-ink-primary mt-1">0</div>
+                        </div>
+                        <div class="bg-morandi-sage/15 border border-morandi-sage rounded-xl p-4">
+                            <div class="text-xs text-morandi-sageDark font-semibold" data-i18n="resPerLabel">每人均分金額 / Per Person</div>
+                            <div id="resPerPerson" class="text-2xl sm:text-3xl font-bold text-morandi-sageDark mt-1">$0</div>
+                        </div>
+                    </div>
+
+                    <!-- 雙欄明細：左側轉帳建議 / 右側成員收支表 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+                        <!-- 轉帳建議 -->
+                        <div class="lg:col-span-5">
+                            <h4 class="text-sm font-bold uppercase tracking-wider text-ink-primary border-b border-ink-border pb-2 mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-paper-plane text-morandi-sageDark"></i>
+                                <span data-i18n="resTransferTitle">最佳轉帳路徑建議</span>
+                            </h4>
+                            <div id="settlementList" class="space-y-2.5">
+                                <!-- 動態生成轉帳列 -->
+                            </div>
+                        </div>
+
+                        <!-- 成員收支明細表 -->
+                        <div class="lg:col-span-7">
+                            <h4 class="text-sm font-bold uppercase tracking-wider text-ink-primary border-b border-ink-border pb-2 mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-table-list text-morandi-blue"></i>
+                                <span data-i18n="resTableTitle">各成員墊付與結算明細</span>
+                            </h4>
+                            <div class="overflow-x-auto bg-paper-card border border-ink-border/80 rounded-xl">
+                                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                    <thead>
+                                        <tr class="border-b border-ink-border bg-paper-dark/40 text-ink-muted">
+                                            <th class="py-2.5 px-3 font-semibold" data-i18n="thMember">旅伴</th>
+                                            <th class="py-2.5 px-3 font-semibold text-right" data-i18n="thPaid">已墊付</th>
+                                            <th class="py-2.5 px-3 font-semibold text-right" data-i18n="thShare">應分攤</th>
+                                            <th class="py-2.5 px-3 font-semibold text-right" data-i18n="thStatus">結算狀態</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="memberSummaryTable" class="divide-y divide-ink-border/40">
+                                        <!-- 動態生成表格列 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 報紙頁尾版權與重置捷徑 -->
+            <footer class="mt-6 pt-3 border-t border-ink-border flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                <span data-i18n="footerLeft">© 2026 THE VOYAGE LEDGER PRESS. 純前端本地運算，保障隱私。</span>
+                <button type="button" id="btnFooterReset" class="underline hover:text-ink-primary transition" data-i18n="footerReset">
+                    清空版面並重新開始
+                </button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- 核心邏輯腳本 -->
+    <script>
+        // ==========================================
+        // 1. 多語系字典 (中英文雙語版支援)
+        // ==========================================
+        const i18n = {
+            zh: {
+                volInfo: '第壹卷 · 第壹期 — 莫蘭迪雙色油墨印製',
+                motto: '「清晰的帳目，成就長久的友誼。」',
+                mastheadSub: '旅途分帳日報 · 英倫報紙美學與精準結算專刊',
+                tickerCompanions: '同行人數 / COMPANIONS',
+                tickerEntries: '記帳筆數 / ENTRIES',
+                tickerTotal: '累計總額 / GROSS TOTAL',
+                btnSample: '載入範例資料',
+                sec1Tag: '第一欄 · 同行旅伴',
+                sec1Title: '同行旅伴名錄與人數設定',
+                sec1Desc: '可自由調整人數並點擊修改旅伴暱稱，右側付款人選單將即時同步更新。',
+                editorialQuote: '「一趟完美的旅程，始於清晰的帳目與毫無負擔的晚宴。」— 採用最小轉帳演算法，為您精簡每一筆匯款路徑。',
+                sec2Tag: '第二欄 · 支出電報',
+                sec2Title: '旅途支出電報與墊付明細',
+                sec2Desc: '請逐筆填寫花費項目名稱、金額，並指定先行墊付的旅伴。',
+                btnAddRow: '新增一筆花費項目',
+                btnCalc: '執行均分金額結算',
+                resEditionTag: '號外特刊 · 最終結算公報',
+                resTitle: '旅途分帳結算公報',
+                btnCopy: '一鍵複製',
+                btnShare: '分享',
+                btnReset: '重置',
+                resTotalLabel: '旅遊總花費',
+                resCountLabel: '分攤人數',
+                resPerLabel: '每人應付均分',
+                resTransferTitle: '最佳轉帳路徑建議',
+                resTableTitle: '各成員墊付與結算明細',
+                thMember: '旅伴姓名',
+                thPaid: '已墊付',
+                thShare: '應分攤',
+                thStatus: '結算狀態',
+                footerLeft: '© 2026 THE VOYAGE LEDGER PRESS · 純前端即時運算，資料絕不上傳。',
+                footerReset: '清空版面並重新開始',
+                // 動態文字
+                defaultMemberPrefix: '旅伴',
+                itemPlaceholder: '例如：包棟民宿、租車、晚餐...',
+                deleteBtnText: '刪除此筆',
+                unitPeople: '人',
+                unitEntries: '筆紀錄',
+                payTo: '支付給',
+                noTransferNeeded: '太棒了！大家墊付的金額剛好平均，完全無需額外轉帳！',
+                statusReceive: '應收回',
+                statusPay: '需補付',
+                statusSettled: '已結清',
+                // 友善中文提醒 (防呆提示無論在哪種介面語言皆提供清楚中文提醒)
+                toastMinMember: '友善提醒：同行人數最少需要 2 人才能進行分帳喔！',
+                toastMaxMember: '友善提醒：單次分帳上限為 20 人。',
+                toastKeepOneItem: '友善提醒：至少需要保留一筆花費項目喔！',
+                toastDuplicateName: '友善提醒：發現重複的旅伴暱稱！請稍微區分（如：小明A、小明B），避免結算混淆。',
+                toastEmptyName: (idx) => `友善提醒：第 ${idx} 筆花費的「項目名稱」還留白未填喔！`,
+                toastInvalidAmount: (name) => `友善提醒：請為「${name}」輸入大於 0 的正確金額！`,
+                toastCalcSuccess: '結算完成！已為您印製最新旅途分帳公報。',
+                toastSampleLoaded: '已載入「四人京都輕旅行」範例資料並完成計算！',
+                toastResetDone: '版面已重置清空，隨時可以開始新的記帳！',
+                toastCopied: '分帳公報已複製到剪貼簿！可直接貼上傳送給旅伴。',
+                toastShareCopied: '已將分帳公報複製到剪貼簿，方便您直接貼上分享！',
+                toastNoResult: '友善提醒：請先點擊「執行均分金額結算」產生結果後再操作喔！'
+            },
+            en: {
+                volInfo: 'VOL. I · NO. 1 — PRINTED IN MORANDI INKS',
+                motto: '"Fair shares make long friendships."',
+                mastheadSub: 'THE EDITORIAL EXPENSE SPLITTER · BRITISH PRESS EDITION',
+                tickerCompanions: 'COMPANIONS',
+                tickerEntries: 'ENTRIES',
+                tickerTotal: 'GROSS TOTAL',
+                btnSample: 'Load Sample',
+                sec1Tag: 'SECTION I · DELEGATION',
+                sec1Title: 'Companions & Headcount',
+                sec1Desc: 'Adjust headcount and customize names below. Payer dropdowns sync automatically.',
+                editorialQuote: '"A memorable voyage begins with transparent ledgers and stress-free suppers." — Powered by minimum-transaction optimization.',
+                sec2Tag: 'SECTION II · EXPENSE DISPATCH',
+                sec2Title: 'Expense Items & Payers',
+                sec2Desc: 'Record each expense description, amount, and select who paid upfront.',
+                btnAddRow: 'Add Another Expense',
+                btnCalc: 'Calculate Equal Split',
+                resEditionTag: 'SPECIAL EDITION · FINAL SETTLEMENT',
+                resTitle: 'Voyage Settlement Bulletin',
+                btnCopy: 'Copy Result',
+                btnShare: 'Share',
+                btnReset: 'Reset',
+                resTotalLabel: 'Total Expenditure',
+                resCountLabel: 'Split Among',
+                resPerLabel: 'Equal Share / Person',
+                resTransferTitle: 'Suggested Transfers',
+                resTableTitle: 'Member Balance Ledger',
+                thMember: 'Companion',
+                thPaid: 'Paid',
+                thShare: 'Share',
+                thStatus: 'Status',
+                footerLeft: '© 2026 THE VOYAGE LEDGER PRESS · 100% Client-Side Privacy.',
+                footerReset: 'Reset All Fields',
+                // 動態文字
+                defaultMemberPrefix: 'Guest',
+                itemPlaceholder: 'e.g., Boutique Hotel, Car Rental, Dinner...',
+                deleteBtnText: 'Remove',
+                unitPeople: 'Guests',
+                unitEntries: 'Entries',
+                payTo: 'pays',
+                noTransferNeeded: 'Splendid! Everyone paid an equal share—no transfers needed.',
+                statusReceive: 'Receives',
+                statusPay: 'Owes',
+                statusSettled: 'Settled',
+                // 防呆提醒保留友善中文提醒
+                toastMinMember: '友善提醒：同行人數最少需要 2 人才能進行分帳喔！(Min 2 companions)',
+                toastMaxMember: '友善提醒：單次分帳上限為 20 人。(Max 20 companions)',
+                toastKeepOneItem: '友善提醒：至少需要保留一筆花費項目喔！(Keep at least 1 item)',
+                toastDuplicateName: '友善提醒：發現重複的旅伴暱稱！請稍微區分避免混淆。(Duplicate names found)',
+                toastEmptyName: (idx) => `友善提醒：第 ${idx} 筆花費的「項目名稱」還留白未填喔！(Item #${idx} name missing)`,
+                toastInvalidAmount: (name) => `友善提醒：請為「${name}」輸入大於 0 的正確金額！(Invalid amount for "${name}")`,
+                toastCalcSuccess: '結算完成！Settlement Bulletin generated.',
+                toastSampleLoaded: '已載入範例資料！Sample voyage data loaded.',
+                toastResetDone: '版面已重置清空！All fields have been reset.',
+                toastCopied: '分帳公報已複製到剪貼簿！(Copied to clipboard)',
+                toastShareCopied: '已複製分帳內容，可直接貼上分享！(Copied for sharing)',
+                toastNoResult: '友善提醒：請先計算分帳結果再執行此操作！(Please calculate first)'
+            }
+        };
+
+        // ==========================================
+        // 2. 應用程式狀態 (State)
+        // ==========================================
+        let state = {
+            lang: 'zh',
+            members: ['旅伴 1', '旅伴 2', '旅伴 3'],
+            expenses: [
+                { id: Date.now(), name: '', amount: '', payerIndex: 0 }
+            ],
+            lastSummaryText: '',
+            hasCalculated: false
+        };
+
+        // ==========================================
+        // 3. DOM 參照
+        // ==========================================
+        const btnLangZh = document.getElementById('btnLangZh');
+        const btnLangEn = document.getElementById('btnLangEn');
+        const currentDateText = document.getElementById('currentDateText');
+
+        const tickerMemberVal = document.getElementById('tickerMemberVal');
+        const tickerItemVal = document.getElementById('tickerItemVal');
+        const tickerTotalVal = document.getElementById('tickerTotalVal');
+
+        const memberCountInput = document.getElementById('memberCount');
+        const btnDecMember = document.getElementById('btnDecMember');
+        const btnIncMember = document.getElementById('btnIncMember');
+        const memberListEl = document.getElementById('memberList');
+
+        const expenseListEl = document.getElementById('expenseList');
+        const itemCountBadge = document.getElementById('itemCountBadge');
+        const btnAddExpense = document.getElementById('btnAddExpense');
+
+        const btnCalculate = document.getElementById('btnCalculate');
+        const btnLoadSample = document.getElementById('btnLoadSample');
+        const btnReset = document.getElementById('btnReset');
+        const btnFooterReset = document.getElementById('btnFooterReset');
+        const btnCopyResult = document.getElementById('btnCopyResult');
+        const btnShareResult = document.getElementById('btnShareResult');
+
+        const resultSection = document.getElementById('resultSection');
+        const resTotalAmount = document.getElementById('resTotalAmount');
+        const resMemberCount = document.getElementById('resMemberCount');
+        const resPerPerson = document.getElementById('resPerPerson');
+        const settlementList = document.getElementById('settlementList');
+        const memberSummaryTable = document.getElementById('memberSummaryTable');
+        const toastContainer = document.getElementById('toastContainer');
+
+        // 初始化報紙日期顯示
+        function initNewspaperDate() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            currentDateText.textContent = now.toLocaleDateString('en-GB', options).toUpperCase();
+        }
+
+        // ==========================================
+        // 4. 友善提醒橫幅系統 (Toast Notification)
+        // ==========================================
+        function showToast(message, type = 'warning') {
+            const toast = document.createElement('div');
+            const styles = {
+                warning: 'bg-paper-card border-morandi-clay text-ink-primary shadow-xl',
+                success: 'bg-paper-card border-morandi-sageDark text-ink-primary shadow-xl',
+                info: 'bg-paper-card border-morandi-blue text-ink-primary shadow-xl'
+            };
+            const icons = {
+                warning: '<i class="fa-solid fa-bell text-morandi-clay text-base"></i>',
+                success: '<i class="fa-solid fa-stamp text-morandi-sageDark text-base"></i>',
+                info: '<i class="fa-solid fa-newspaper text-morandi-blue text-base"></i>'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all duration-300 transform -translate-y-3 opacity-0 ${styles[type] || styles.warning}`;
+            toast.innerHTML = `
+                ${icons[type] || icons.warning}
+                <span class="text-xs sm:text-sm font-medium leading-snug">${message}</span>
+            `;
+
+            toastContainer.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('-translate-y-3', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('-translate-y-3', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3600);
+        }
+
+        // ==========================================
+        // 5. 語言切換邏輯
+        // ==========================================
+        function setLanguage(lang) {
+            state.lang = lang;
+            const dict = i18n[lang];
+
+            // 更新切換按鈕外觀
+            if (lang === 'zh') {
+                btnLangZh.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition bg-ink-primary text-paper-card';
+                btnLangEn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition text-ink-primary hover:bg-paper-dark';
+            } else {
+                btnLangEn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition bg-ink-primary text-paper-card';
+                btnLangZh.className = 'px-2.5 py-1 text-xs font-semibold rounded-md transition text-ink-primary hover:bg-paper-dark';
+            }
+
+            // 替換所有靜態 data-i18n 元素
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (dict[key]) {
+                    el.textContent = dict[key];
+                }
+            });
+
+            // 若成員名稱仍是預設格式，順便轉換預設前綴
+            state.members = state.members.map((m, idx) => {
+                if (/^(旅伴|Guest)\s*\d+$/.test(m.trim())) {
+                    return `${dict.defaultMemberPrefix} ${idx + 1}`;
+                }
+                return m;
+            });
+
+            renderMembers();
+            renderExpenses();
+            updateTickerBar();
+
+            // 若已有計算結果，重新渲染結果卡片以套用新語系
+            if (state.hasCalculated) {
+                calculateSplit(true);
+            }
+        }
+
+        // ==========================================
+        // 6. 渲染與動態更新函式
+        // ==========================================
+        function updateTickerBar() {
+            const dict = i18n[state.lang];
+            tickerMemberVal.textContent = `${state.members.length} ${dict.unitPeople}`;
+            tickerItemVal.textContent = `${state.expenses.length}`;
+            
+            const sum = state.expenses.reduce((acc, item) => {
+                const val = parseFloat(item.amount);
+                return acc + (isNaN(val) || val < 0 ? 0 : val);
+            }, 0);
+            tickerTotalVal.textContent = formatCurrency(sum);
+            itemCountBadge.textContent = `${state.expenses.length} ${dict.unitEntries}`;
+        }
+
+        function renderMembers() {
+            const dict = i18n[state.lang];
+            memberCountInput.value = state.members.length;
+            memberListEl.innerHTML = '';
+
+            state.members.forEach((name, index) => {
+                const div = document.createElement('div');
+                div.className = 'relative flex items-center';
+                div.innerHTML = `
+                    <span class="absolute left-3 text-[11px] font-bold text-ink-muted">No.${index + 1}</span>
+                    <input type="text"
+                           data-member-index="${index}"
+                           value="${escapeHtml(name)}"
+                           placeholder="${dict.defaultMemberPrefix} ${index + 1}"
+                           class="member-name-input w-full pl-12 pr-3 py-2 text-sm bg-paper-bg/70 border border-ink-border rounded-xl text-ink-primary focus:bg-white focus:border-ink-primary focus:outline-none transition">
+                `;
+                memberListEl.appendChild(div);
+            });
+
+            document.querySelectorAll('.member-name-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.dataset.memberIndex, 10);
+                    state.members[idx] = e.target.value;
+                    updatePayerDropdowns();
+                });
+            });
+
+            updateTickerBar();
+        }
+
+        function updatePayerDropdowns() {
+            const dict = i18n[state.lang];
+            document.querySelectorAll('.expense-payer-select').forEach(select => {
+                const currentVal = parseInt(select.value, 10);
+                select.innerHTML = state.members.map((m, idx) => {
+                    const display = m.trim() || `${dict.defaultMemberPrefix} ${idx + 1}`;
+                    return `<option value="${idx}" ${idx === currentVal ? 'selected' : ''}>${escapeHtml(display)}</option>`;
+                }).join('');
+            });
+        }
+
+        function renderExpenses() {
+            const dict = i18n[state.lang];
+            expenseListEl.innerHTML = '';
+
+            state.expenses.forEach((item) => {
+                if (item.payerIndex >= state.members.length) {
+                    item.payerIndex = 0;
+                }
+
+                const optionsHtml = state.members.map((m, idx) => {
+                    const display = m.trim() || `${dict.defaultMemberPrefix} ${idx + 1}`;
+                    return `<option value="${idx}" ${idx === item.payerIndex ? 'selected' : ''}>${escapeHtml(display)}</option>`;
+                }).join('');
+
+                const row = document.createElement('div');
+                row.className = 'p-3 bg-paper-bg/60 border border-ink-border rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center transition hover:border-ink-primary/70';
+                row.innerHTML = `
+                    <!-- 項目名稱 -->
+                    <div class="sm:col-span-5">
+                        <input type="text"
+                               data-id="${item.id}"
+                               value="${escapeHtml(item.name)}"
+                               placeholder="${dict.itemPlaceholder}"
+                               class="expense-name-input w-full px-3 py-2 text-sm bg-paper-card border border-ink-border/80 rounded-lg text-ink-primary focus:bg-white focus:border-ink-primary focus:outline-none">
+                    </div>
+
+                    <!-- 金額 -->
+                    <div class="sm:col-span-3 relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-xs font-bold">$</span>
+                        <input type="number"
+                               data-id="${item.id}"
+                               value="${item.amount}"
+                               min="0"
+                               step="any"
+                               placeholder="0"
+                               class="expense-amount-input w-full pl-6 pr-2.5 py-2 text-sm font-semibold bg-paper-card border border-ink-border/80 rounded-lg text-ink-primary focus:bg-white focus:border-ink-primary focus:outline-none">
+                    </div>
+
+                    <!-- 付款人 -->
+                    <div class="sm:col-span-3 relative">
+                        <select data-id="${item.id}" class="expense-payer-select w-full px-2.5 py-2 text-sm bg-paper-card border border-ink-border/80 rounded-lg text-ink-primary focus:bg-white focus:border-ink-primary focus:outline-none appearance-none pr-7">
+                            ${optionsHtml}
+                        </select>
+                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none text-[10px]">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </span>
+                    </div>
+
+                    <!-- 刪除鈕 -->
+                    <div class="sm:col-span-1 flex justify-end">
+                        <button type="button"
+                                data-id="${item.id}"
+                                class="btn-delete-expense w-full sm:w-8 h-8 rounded-lg text-ink-muted hover:text-morandi-clay hover:bg-morandi-clay/15 transition flex items-center justify-center gap-1"
+                                title="${dict.deleteBtnText}">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                            <span class="sm:hidden text-xs">${dict.deleteBtnText}</span>
+                        </button>
+                    </div>
+                `;
+                expenseListEl.appendChild(row);
+            });
+
+            bindExpenseEvents();
+            updateTickerBar();
+        }
+
+        function bindExpenseEvents() {
+            document.querySelectorAll('.expense-name-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const id = Number(e.target.dataset.id);
+                    const target = state.expenses.find(x => x.id === id);
+                    if (target) target.name = e.target.value;
+                });
+            });
+
+            document.querySelectorAll('.expense-amount-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const id = Number(e.target.dataset.id);
+                    const target = state.expenses.find(x => x.id === id);
+                    if (target) target.amount = e.target.value;
+                    updateTickerBar();
+                });
+            });
+
+            document.querySelectorAll('.expense-payer-select').forEach(select => {
+                select.addEventListener('change', (e) => {
+                    const id = Number(e.target.dataset.id);
+                    const target = state.expenses.find(x => x.id === id);
+                    if (target) target.payerIndex = parseInt(e.target.value, 10);
+                });
+            });
+
+            document.querySelectorAll('.btn-delete-expense').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const dict = i18n[state.lang];
+                    if (state.expenses.length <= 1) {
+                        showToast(dict.toastKeepOneItem, 'warning');
+                        return;
+                    }
+                    const id = Number(e.currentTarget.dataset.id);
+                    state.expenses = state.expenses.filter(x => x.id !== id);
+                    renderExpenses();
+                });
+            });
+        }
+
+        // ==========================================
+        // 7. 人數增減與核心分帳演算法
+        // ==========================================
+        function handleMemberCountChange(newCount) {
+            const dict = i18n[state.lang];
+            const count = parseInt(newCount, 10);
+            if (isNaN(count) || count < 2) {
+                showToast(dict.toastMinMember, 'warning');
+                memberCountInput.value = state.members.length;
+                return;
+            }
+            if (count > 20) {
+                showToast(dict.toastMaxMember, 'warning');
+                memberCountInput.value = state.members.length;
+                return;
+            }
+
+            const currentLen = state.members.length;
+            if (count > currentLen) {
+                for (let i = currentLen; i < count; i++) {
+                    state.members.push(`${dict.defaultMemberPrefix} ${i + 1}`);
+                }
+            } else if (count < currentLen) {
+                state.members = state.members.slice(0, count);
+            }
+
+            renderMembers();
+            renderExpenses();
+        }
+
+        function calculateSplit(silent = false) {
+            const dict = i18n[state.lang];
+
+            // 1. 整理成員名稱並檢查重複
+            const cleanMembers = state.members.map((m, idx) => {
+                const trimmed = m.trim();
+                return trimmed ? trimmed : `${dict.defaultMemberPrefix} ${idx + 1}`;
+            });
+
+            if (new Set(cleanMembers).size !== cleanMembers.length) {
+                if (!silent) showToast(dict.toastDuplicateName, 'warning');
+                return;
+            }
+
+            // 2. 防呆驗證：檢查項目留白或缺欄
+            let totalAmount = 0;
+            const validExpenses = [];
+
+            for (let i = 0; i < state.expenses.length; i++) {
+                const item = state.expenses[i];
+                const itemName = item.name.trim();
+                const amountVal = parseFloat(item.amount);
+
+                if (!itemName) {
+                    if (!silent) {
+                        showToast(dict.toastEmptyName(i + 1), 'warning');
+                        const inputs = document.querySelectorAll('.expense-name-input');
+                        if (inputs[i]) inputs[i].focus();
+                    }
+                    return;
+                }
+
+                if (item.amount === '' || isNaN(amountVal) || amountVal <= 0) {
+                    if (!silent) {
+                        showToast(dict.toastInvalidAmount(itemName), 'warning');
+                        const inputs = document.querySelectorAll('.expense-amount-input');
+                        if (inputs[i]) inputs[i].focus();
+                    }
+                    return;
+                }
+
+                totalAmount += amountVal;
+                validExpenses.push({
+                    name: itemName,
+                    amount: amountVal,
+                    payerIndex: item.payerIndex
+                });
+            }
+
+            // 3. 均分與收支淨額計算
+            const memberCount = cleanMembers.length;
+            const perPersonShare = totalAmount / memberCount;
+
+            const paidByMember = new Array(memberCount).fill(0);
+            validExpenses.forEach(exp => {
+                paidByMember[exp.payerIndex] += exp.amount;
+            });
+
+            const balances = cleanMembers.map((name, idx) => ({
+                name,
+                paid: paidByMember[idx],
+                share: perPersonShare,
+                net: paidByMember[idx] - perPersonShare
+            }));
+
+            // 4. 最精簡轉帳演算法
+            const debtors = [];
+            const creditors = [];
+
+            balances.forEach(b => {
+                if (b.net < -0.01) {
+                    debtors.push({ name: b.name, amount: Math.abs(b.net) });
+                } else if (b.net > 0.01) {
+                    creditors.push({ name: b.name, amount: b.net });
+                }
+            });
+
+            debtors.sort((a, b) => b.amount - a.amount);
+            creditors.sort((a, b) => b.amount - a.amount);
+
+            const transactions = [];
+            let dIdx = 0;
+            let cIdx = 0;
+
+            while (dIdx < debtors.length && cIdx < creditors.length) {
+                const debtor = debtors[dIdx];
+                const creditor = creditors[cIdx];
+                const settleAmount = Math.min(debtor.amount, creditor.amount);
+
+                if (settleAmount >= 0.01) {
+                    transactions.push({
+                        from: debtor.name,
+                        to: creditor.name,
+                        amount: settleAmount
+                    });
+                }
+
+                debtor.amount -= settleAmount;
+                creditor.amount -= settleAmount;
+
+                if (debtor.amount < 0.01) dIdx++;
+                if (creditor.amount < 0.01) cIdx++;
+            }
+
+            // 5. 渲染結果卡片
+            state.hasCalculated = true;
+            renderResultCard(totalAmount, memberCount, perPersonShare, balances, transactions, validExpenses);
+
+            if (!silent) {
+                showToast(dict.toastCalcSuccess, 'success');
+                resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function renderResultCard(total, count, perPerson, balances, transactions, validExpenses) {
+            const dict = i18n[state.lang];
+
+            resTotalAmount.textContent = formatCurrency(total);
+            resMemberCount.textContent = `${count} ${dict.unitPeople}`;
+            resPerPerson.textContent = formatCurrency(perPerson);
+
+            // 渲染轉帳建議清單
+            if (transactions.length === 0) {
+                settlementList.innerHTML = `
+                    <div class="p-3.5 bg-morandi-sage/15 border border-morandi-sage rounded-xl text-ink-primary text-xs sm:text-sm leading-relaxed">
+                        <i class="fa-solid fa-check-circle text-morandi-sageDark mr-1.5"></i>${dict.noTransferNeeded}
+                    </div>
+                `;
+            } else {
+                settlementList.innerHTML = transactions.map(t => `
+                    <div class="flex items-center justify-between gap-2 p-3 bg-paper-card border border-ink-border rounded-xl">
+                        <div class="flex items-center flex-wrap gap-1.5 text-xs sm:text-sm">
+                            <span class="px-2 py-0.5 bg-morandi-clay/20 text-ink-primary font-bold rounded-md border border-morandi-clay/40">${escapeHtml(t.from)}</span>
+                            <span class="text-ink-muted text-xs">${dict.payTo}</span>
+                            <span class="px-2 py-0.5 bg-morandi-sage/25 text-ink-primary font-bold rounded-md border border-morandi-sage/50">${escapeHtml(t.to)}</span>
+                        </div>
+                        <div class="text-sm sm:text-base font-bold text-ink-primary">
+                            ${formatCurrency(t.amount)}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // 渲染收支明細表
+            memberSummaryTable.innerHTML = balances.map(b => {
+                let statusHtml = '';
+                if (b.net > 0.01) {
+                    statusHtml = `<span class="inline-block px-2 py-0.5 rounded-md bg-morandi-sage/25 text-morandi-sageDark font-bold text-xs">${dict.statusReceive} ${formatCurrency(b.net)}</span>`;
+                } else if (b.net < -0.01) {
+                    statusHtml = `<span class="inline-block px-2 py-0.5 rounded-md bg-morandi-clay/20 text-ink-primary font-bold text-xs">${dict.statusPay} ${formatCurrency(Math.abs(b.net))}</span>`;
+                } else {
+                    statusHtml = `<span class="inline-block px-2 py-0.5 rounded-md bg-paper-dark/60 text-ink-muted text-xs">${dict.statusSettled}</span>`;
+                }
+
+                return `
+                    <tr class="hover:bg-paper-bg/50">
+                        <td class="py-2.5 px-3 font-bold text-ink-primary">${escapeHtml(b.name)}</td>
+                        <td class="py-2.5 px-3 text-right text-ink-muted">${formatCurrency(b.paid)}</td>
+                        <td class="py-2.5 px-3 text-right text-ink-muted">${formatCurrency(b.share)}</td>
+                        <td class="py-2.5 px-3 text-right">${statusHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // 組裝一鍵複製與分享用的純文字報告
+            const isZh = state.lang === 'zh';
+            const lines = isZh ? [
+                `📰 【The Voyage Ledger · 旅途分帳公報】`,
+                `────────────────────`,
+                `💰 旅遊總花費：${formatCurrency(total)}`,
+                `👥 同行人數：${count} 人`,
+                `⚖️ 每人應付均分：${formatCurrency(perPerson)}`,
+                ``,
+                `🖋️ 【支出明細】`
+            ] : [
+                `📰 [The Voyage Ledger · Settlement Bulletin]`,
+                `────────────────────`,
+                `💰 Total Expenditure: ${formatCurrency(total)}`,
+                `👥 Split Among: ${count} Guests`,
+                `⚖️ Equal Share / Person: ${formatCurrency(perPerson)}`,
+                ``,
+                `🖋️ [Expense Dispatch]`
+            ];
+
+            validExpenses.forEach((exp, idx) => {
+                const payerName = state.members[exp.payerIndex]?.trim() || `${dict.defaultMemberPrefix} ${exp.payerIndex + 1}`;
+                lines.push(isZh
+                    ? `${idx + 1}. ${exp.name}：${formatCurrency(exp.amount)}（${payerName} 墊付）`
+                    : `${idx + 1}. ${exp.name}: ${formatCurrency(exp.amount)} (Paid by ${payerName})`
+                );
+            });
+
+            lines.push(``, isZh ? `💸 【結算轉帳建議】` : `💸 [Suggested Transfers]`);
+            if (transactions.length === 0) {
+                lines.push(dict.noTransferNeeded);
+            } else {
+                transactions.forEach(t => {
+                    lines.push(`▸ ${t.from} ➔ ${t.to}：${formatCurrency(t.amount)}`);
+                });
+            }
+
+            state.lastSummaryText = lines.join('\n');
+            resultSection.classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 8. 工具函式
+        // ==========================================
+        function formatCurrency(num) {
+            const rounded = Math.round(num * 100) / 100;
+            return '$' + rounded.toLocaleString('en-US', {
+                minimumFractionDigits: Number.isInteger(rounded) ? 0 : 1,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function copyTextFallback(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error('Copy failed', err);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // ==========================================
+        // 9. 事件綁定 (Listeners)
+        // ==========================================
+        btnLangZh.addEventListener('click', () => setLanguage('zh'));
+        btnLangEn.addEventListener('click', () => setLanguage('en'));
+
+        btnDecMember.addEventListener('click', () => handleMemberCountChange(state.members.length - 1));
+        btnIncMember.addEventListener('click', () => handleMemberCountChange(state.members.length + 1));
+        memberCountInput.addEventListener('change', (e) => handleMemberCountChange(e.target.value));
+
+        btnAddExpense.addEventListener('click', () => {
+            state.expenses.push({
+                id: Date.now() + Math.random(),
+                name: '',
+                amount: '',
+                payerIndex: 0
+            });
+            renderExpenses();
+            const inputs = document.querySelectorAll('.expense-name-input');
+            if (inputs.length > 0) inputs[inputs.length - 1].focus();
+        });
+
+        btnCalculate.addEventListener('click', () => calculateSplit(false));
+
+        // 載入範例資料
+        btnLoadSample.addEventListener('click', () => {
+            const isZh = state.lang === 'zh';
+            state.members = isZh
+                ? ['林小姐', '陳先生', '蘇菲亞', '亞瑟']
+                : ['Eleanor', 'Arthur', 'Clara', 'Julian'];
+            state.expenses = isZh ? [
+                { id: 201, name: '京町家古民居住宿（兩晚）', amount: 16400, payerIndex: 0 },
+                { id: 202, name: '嵐山小火車與包車接送', amount: 5200, payerIndex: 1 },
+                { id: 203, name: '懷石料理晚宴', amount: 8800, payerIndex: 2 },
+                { id: 204, name: '宇治抹茶與伴手禮', amount: 2400, payerIndex: 3 }
+            ] : [
+                { id: 201, name: 'Cotswolds Manor Stay (2 Nights)', amount: 16400, payerIndex: 0 },
+                { id: 202, name: 'Vintage Rail & Chauffeur', amount: 5200, payerIndex: 1 },
+                { id: 203, name: 'Candlelit Supper Club', amount: 8800, payerIndex: 2 },
+                { id: 204, name: 'Afternoon Tea & Patisserie', amount: 2400, payerIndex: 3 }
+            ];
+            renderMembers();
+            renderExpenses();
+            calculateSplit(true);
+            showToast(i18n[state.lang].toastSampleLoaded, 'info');
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        // 重置功能
+        function resetAll() {
+            const dict = i18n[state.lang];
+            state.members = [
+                `${dict.defaultMemberPrefix} 1`,
+                `${dict.defaultMemberPrefix} 2`,
+                `${dict.defaultMemberPrefix} 3`
+            ];
+            state.expenses = [
+                { id: Date.now(), name: '', amount: '', payerIndex: 0 }
+            ];
+            state.lastSummaryText = '';
+            state.hasCalculated = false;
+            resultSection.classList.add('hidden');
+            renderMembers();
+            renderExpenses();
+            showToast(dict.toastResetDone, 'info');
+        }
+        btnReset.addEventListener('click', resetAll);
+        btnFooterReset.addEventListener('click', resetAll);
+
+        // 一鍵複製
+        btnCopyResult.addEventListener('click', () => {
+            const dict = i18n[state.lang];
+            if (!state.lastSummaryText) {
+                showToast(dict.toastNoResult, 'warning');
+                return;
+            }
+            copyTextFallback(state.lastSummaryText);
+            showToast(dict.toastCopied, 'success');
+        });
+
+        // 分享功能 (支援行動裝置原生 Web Share API，桌面版自動降級為複製並提示)
+        btnShareResult.addEventListener('click', async () => {
+            const dict = i18n[state.lang];
+            if (!state.lastSummaryText) {
+                showToast(dict.toastNoResult, 'warning');
+                return;
+            }
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'The Voyage Ledger | 旅途分帳公報',
+                        text: state.lastSummaryText
+                    });
+                } catch (err) {
+                    // 使用者取消分享時不顯示錯誤
+                }
+            } else {
+                copyTextFallback(state.lastSummaryText);
+                showToast(dict.toastShareCopied, 'info');
+            }
+        });
+
+        // 啟動應用程式
+        initNewspaperDate();
+        setLanguage('zh');
+    </script>
+</body>
+</html>
